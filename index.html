@@ -47,14 +47,15 @@ button.open:disabled{opacity:.7;cursor:progress}
   </div>
   <h1>PVR Narasimha Rao</h1>
   <p class="sub">Writings &amp; teachings of PVR Narasimha Rao on Jyotish, Homa, scripture, and spirituality. Enter the password to open.</p>
-  <form id="unlock" autocomplete="on" novalidate>
+  <form id="unlock" method="post" onsubmit="return false" autocomplete="on" novalidate>
     <label for="pw">Password</label>
     <div class="field">
-      <input id="pw" name="password" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
+      <input id="pw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
       <button class="toggle" type="button" id="toggle" aria-pressed="false">Show</button>
     </div>
-    <button class="open" id="go" type="submit">Open</button>
+    <button class="open" id="go" type="submit" disabled>Loading…</button>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
+    <noscript><div class="msg err">Please turn on JavaScript to open this site.</div></noscript>
   </form>
   <p class="foot">Protected with password encryption.</p>
 </main>
@@ -113,6 +114,8 @@ function showPage(html){
   html = html.split(SEARCH_OLD).join(SEARCH_NEW);
   // Show the latest posts, conversations and images first by default.
   html = html.split('sort: "asc",').join('sort: "desc",').split('arranged from earliest to latest').join('arranged from latest to earliest');
+  // Load web fonts in the background so the text appears sooner.
+  html = html.replace(/(<link href="https:\/\/fonts\.googleapis\.com[^"]*") rel="stylesheet">/, '$1 rel="stylesheet" media="print" onload="this.media=\'all\'">');
   // Larger tap area for the Read and X links on touch screens (no visual change).
   html = html.replace('</head>', '<style>@media (pointer:coarse){.action-link{position:relative}.action-link::after{content:"";position:absolute;top:-14px;bottom:-14px;left:-6px;right:-6px}a.action-link::after{right:-14px}}</style></head>');
   document.open();
@@ -148,6 +151,10 @@ form.addEventListener('submit', function(e){
     });
   }, 30);
 });
+
+// Enable the button only now that the submit handler is ready.
+go.textContent = 'Open';
+if (window.crypto && crypto.subtle) go.disabled = false;
 })();
 </script>
 </body>
