@@ -111,6 +111,8 @@ var SEARCH_OLD = 'if (!p._h.includes(state.q)) return false;';
 var SEARCH_NEW = 'if (p._s === undefined) p._s = p._h.replace(/homam108/g, " "); if (!(state.q.includes("homam1") ? p._h : p._s).includes(state.q)) return false;';
 function showPage(html){
   html = html.split(SEARCH_OLD).join(SEARCH_NEW);
+  // Show the latest posts, conversations and images first by default.
+  html = html.split('sort: "asc",').join('sort: "desc",').split('arranged from earliest to latest').join('arranged from latest to earliest');
   document.open();
   document.write(html);
   document.close();
