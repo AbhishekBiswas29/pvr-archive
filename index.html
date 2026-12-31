@@ -593,7 +593,20 @@ function indexArchive(data){
   return q.map(w=>w.replace(/^@(?=.)/,'')).every(word=>word==='homam108'||(word==='homa'?searches.get(p).replaceAll('homam108',' '):searches.get(p)).includes(word));
  }
  const media=p=>(p.media||[]).filter(m=>m?.url||m?.preview_image_url||m?.thumbnail_url||m?.media_url_https);
- const gallery=posts.flatMap(p=>media(p).map((m,i)=>({p,m,i})));
+ // X keeps a new ID for every corrected version. Only the final one is listed; earlier ones stay one tap away inside it.
+ const newer=new Map(),older=new Map();
+ const bare=t=>normalize(str(t).replace(/https?:\/\/\S+/g,' ')).split(/\s+/).filter(Boolean),fileKey=p=>media(p).map(m=>m.url||m.preview_image_url||m.thumbnail_url||m.media_url_https).sort().join();
+ const alike=(a,b)=>{const n=new Map();for(const w of a)n.set(w,(n.get(w)||0)+1);let k=0;for(const w of b){const c=n.get(w)||0;if(c){k++;n.set(w,c-1)}}return 2*k/(a.length+b.length||1)};
+ for(let i=0;i<posts.length;i++){
+  const b=posts[i];if(!isOwn(b)||b.post_type==='repost')continue;const wb=bare(b.full_text);if(wb.length<5)continue;
+  for(let j=i+1;j<posts.length&&value(b)-value(posts[j])<=3660000;j++){
+   const a=posts[j];if(value(a)<1664582400000||a.post_type!==b.post_type||newer.has(a)||str(a.quoted_context?.id)!==str(b.quoted_context?.id))continue;
+   const wa=bare(a.full_text);if(wa.length<5)continue;const same=alike(wa,wb),files=fileKey(a);
+   if(same>=.8||same>=.5&&files&&files===fileKey(b)){const top=newer.get(b)||b;newer.set(a,top);older.set(top,[...(older.get(top)||[]),a])}
+  }
+ }
+ const listed=posts.filter(p=>!newer.has(p)),latestOf=id=>{const p=byId.get(str(id));return newer.get(p)||p};
+ const gallery=listed.flatMap(p=>media(p).map((m,i)=>({p,m,i})));
  const groups=data.conversations.map(c=>{
   const ids=new Set((c.post_ids||[]).map(str));
   for(const p of byConversation.get(str(c.conversation_id))||[])ids.add(str(p.id));
@@ -606,10 +619,11 @@ function indexArchive(data){
  const lengths=[sorted[0],sorted[Math.floor(sorted.length/2)],sorted.at(-1)];
  const featured=byId.get('39852479927554048')||posts.find(p=>p.post_type==='original'&&p.full_text);
  const stats={posts:posts.length,unique:byId.size,records:data.conversations.length,linked:groups.length,threads:threads.length,gallery:gallery.length,years:years.length,topics:counts.size};
- const own=posts.filter(isOwn);const account=(data.accounts||[]).find(a=>a.username==='homam108')||{};
- return {own,account,span:data.coverage||{},posts,byId,topics,year,years,counts,types,match,normalize,media,gallery,groups,threads,groupByPost,featured,stats,lengths,chronological};
+ const own=listed.filter(isOwn);const account=(data.accounts||[]).find(a=>a.username==='homam108')||{};
+ return {own,account,span:data.coverage||{},posts:listed,all:posts,older,latestOf,byId,topics,year,years,counts,types,match,normalize,media,gallery,groups,threads,groupByPost,featured,stats,lengths,chronological};
 }
-function isOwn(p){return p.post_type==='original'||p.post_type==='quote'}
+// Sharing his own post in answer to someone counts as a reply.
+function isOwn(p){return p.post_type==='original'||p.post_type==='quote'&&!/^@/.test(p.full_text||'')}
 function speaker(p){
  if(p.post_type!=='repost')return '@homam108';
  const who=p.reposted_context?.author_username||/^RT\s+@([a-zA-Z0-9_]+)/.exec(p.full_text||'')?.[1];
@@ -738,9 +752,9 @@ function aboutView(){
  const x=el('a','xlink','@homam108 on X ↗');x.href='https://x.com/homam108';x.target='_blank';x.rel='noopener noreferrer';copy.append(x);
  const top=el('div','aboutTop');top.append(photo,copy);n.append(top);
  const strip=el('div','aboutStrip');for(const [f,alt] of [['homa','PVR Narasimha Rao sitting beside a homa fire'],['hill','PVR Narasimha Rao performing a homa outdoors'],['river','PVR Narasimha Rao sitting by a river'],['temple','PVR Narasimha Rao with a companion at a temple']]){const im=el('img',f);im.alt=alt;im.loading='lazy';im.src=asset(f+'.webp');im.onerror=()=>im.remove();strip.append(im)}n.append(strip);
- const own=ABOUT.map(id=>db.byId.get(id)).filter(Boolean);
+ const own=ABOUT.map(id=>db.latestOf(id)).filter(Boolean);
  if(own.length){const box=el('section','aboutPosts');box.append(el('h3','','In his own words'),...own.map(row));n.append(box)}
- const facts=el('section','aboutFacts');facts.append(el('h3','','About this archive'),el('p','','This is a home for his public posts on X, kept in his exact words from '+stamp({created_at:db.posts.at(-1).created_at},true)+' to '+stamp(db.posts[0],true)+'. It holds '+fmt(db.posts.length)+' posts and '+fmt(db.threads.length)+' conversations.'),el('p','','The small Moon beside each date shows the Moon at the moment he posted. The tithi is the one running at that moment, worked out from NASA’s positions of the Sun and Moon. A printed panchang names the whole day by the tithi at sunrise, so the two can differ.'));n.append(facts)
+ const facts=el('section','aboutFacts');facts.append(el('h3','','About this archive'),el('p','','This is a home for his public posts on X, kept in his exact words from '+stamp({created_at:db.posts.at(-1).created_at},true)+' to '+stamp(db.posts[0],true)+'. It holds '+fmt(db.all.length)+' posts and '+fmt(db.threads.length)+' conversations. When he corrected a post soon after sharing it, the final version is shown and the earlier one can be opened inside it.'),el('p','','The small Moon beside each date shows the Moon at the moment he posted. The tithi is the one running at that moment, worked out from NASA’s positions of the Sun and Moon. A printed panchang names the whole day by the tithi at sunrise, so the two can differ.'));n.append(facts)
 }
 // On a very slow connection the photos can arrive after the archive opens. Show them then.
 function picturesArrived(){const n=$('aboutPage');if(!db||!n.childElementCount)return;n.replaceChildren();if(F.section==='About')aboutView()}
@@ -972,6 +986,7 @@ function buildReader(item){
  if(!item.members&&group?.members.length>1){
   const jump=btn('Read conversation · '+fmt(group.members.length)+' posts','conversation',()=>read(group,jump));jump.append(svg('right'));paper.append(jump)
  }
+ for(const old of item.members?[]:db.older.get(p)||[]){const b=btn('Earlier version · '+stamp(old)+', '+new Date(old.created_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC','conversation',()=>read(old,b));b.append(svg('right'));paper.append(b)}
  const tags=el('div','atags');
  for(const t of db.topics(p))tags.append(btn(label(t),'pill',()=>{section('Writings');filter('topic',t)}));
  paper.append(tags);
