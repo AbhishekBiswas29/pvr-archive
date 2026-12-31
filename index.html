@@ -113,6 +113,8 @@ function showPage(html){
   html = html.split(SEARCH_OLD).join(SEARCH_NEW);
   // Show the latest posts, conversations and images first by default.
   html = html.split('sort: "asc",').join('sort: "desc",').split('arranged from earliest to latest').join('arranged from latest to earliest');
+  // Larger tap area for the Read and X links on touch screens (no visual change).
+  html = html.replace('</head>', '<style>@media (pointer:coarse){.action-link{position:relative}.action-link::after{content:"";position:absolute;top:-14px;bottom:-14px;left:-6px;right:-6px}a.action-link::after{right:-14px}}</style></head>');
   document.open();
   document.write(html);
   document.close();
