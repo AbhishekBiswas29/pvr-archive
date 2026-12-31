@@ -369,7 +369,7 @@ body:not(.locked) .picture img{pointer-events:none}
  #read{padding:4px 14px 0;gap:6px}
  #nextLeaf{gap:2px}
 }
-.stale{opacity:.45}
+.stale{opacity:.45}.cardFoot{flex-wrap:wrap;row-gap:2px}.topicname{white-space:nowrap}
 #opening-note{display:none;font-weight:600}.free #opening-note{display:block}.free #unlock{display:none}
 
 /* Version 3 */
@@ -656,7 +656,7 @@ function option(label,num,fn,on){
  return n
 }
 let db, current, results=[], sourceEl, savedY=0, fontIndex=0, progress, displayLimit=18;
-const filters={section:'Writings',year:'',topic:'',q:'',type:'own',tithi:0,ascending:false,allGroups:false};
+const filters={section:'Writings',year:'',topic:'',q:'',type:'own',tithi:0,sort:'latest',allGroups:false};
 const F=filters;
 try{localStorage.removeItem('pvr-x-bookmarks-v2')}catch{}
 const short={'Jyotish/Astrology':'Jyotish','Scripture & Philosophy':'Scripture','Homa & Rituals':'Homa and Rituals','Health & Lifestyle':'Health','Teaching/Software':'Teaching'};
@@ -703,7 +703,7 @@ function matchItem(item,words,skip){
  return item.members?item.members.some(match):match(item.p||item)
 }
 const baseType=()=>F.section==='Writings'||F.section==='About'?'own':'';
-function clearFilter(){Object.assign(F,{year:'',topic:'',q:'',type:baseType(),tithi:0,ascending:false});displayLimit=18}
+function clearFilter(){Object.assign(F,{year:'',topic:'',q:'',type:baseType(),tithi:0,sort:'latest'});displayLimit=18}
 function showResults(){requestAnimationFrame(toResults)}
 function toResults(){
   const focus=F.year&&F.topic&&results.length?$('list'):$('collection');
@@ -733,6 +733,19 @@ function topicsMenu(){
  const count=facet();box.append(option('All topics','',()=>filter('topic',''),!F.topic));
  for(const [t] of topicList())box.append(option(label(t),fmt(count.get(t)||0),()=>filter('topic',t),F.topic===t));
  box.append(el('p','muted','A post can appear in more than one topic.'))
+}
+const SORTS={latest:'Latest first',oldest:'Oldest first',likes:'Most liked',comments:'Most comments'};
+// Results arrive latest first. Posts with equal counts keep that order.
+function sortResults(){
+ if(F.sort==='oldest')results.reverse();
+ const key={likes:'like_count',comments:'reply_count'}[F.sort];if(!key)return;
+ const count=p=>Number(p.metrics?.[key])||0,score=new Map(results.map(x=>[x,x.members?x.members.reduce((n,p)=>n+count(p),0):count(x.p||x)]));
+ results.sort((x,y)=>score.get(y)-score.get(x))
+}
+function sortMenu(){
+ const box=modal('Sort by');
+ for(const k in SORTS)box.append(option(SORTS[k],'',()=>filter('sort',k),F.sort===k));
+ box.append(el('p','muted','Likes and comments are the counts on X when each post was saved here.'))
 }
 function yearMenu(){
  const box=modal('Choose a year'),grid=el('div','ygrid');
@@ -869,7 +882,7 @@ function navState(){for(const [id,name] of [['writingNav','Writings'],['convNav'
 function refresh(){
  observer?.disconnect();artWatch.observe($('list'));displayLimit=Math.min(displayLimit, F.section==='Gallery'?12:displayLimit);
  const q=terms(),pool=sourcePool(),gal=F.section==='Gallery',con=F.section==='Conversations';
- results=pool.filter(x=>matchItem(x,q));if(F.ascending)results.reverse();
+ results=pool.filter(x=>matchItem(x,q));sortResults();
  const active=[F.year,label(F.topic),F.q?'“'+F.q+'”':'',F.tithi?'Written on '+tithiName(F.tithi):'',kind[F.type]].filter(Boolean),about=F.section==='About';
  const browsing=active.length||F.section!=='Writings'||F.type!=='own';
  $('aboutPage').hidden=!about;$('collection').hidden=about;$('controls').hidden=about;$('opening').hidden=about;
@@ -877,7 +890,7 @@ function refresh(){
  $('opening').hidden=!!browsing;
  $('heading').textContent=F.section;$('total').textContent=fmt(results.length);
  navState();
- $('order').querySelector('span').textContent=F.ascending?'Oldest first':'Latest first';
+ $('order').querySelector('span').textContent=SORTS[F.sort];
  const swap=$('withReplies');swap.hidden=F.section!=='Writings'||!['own',''].includes(F.type);swap.textContent=F.type==='own'?'Show his replies too':'Show only his own posts';
  $('yearsBtn').querySelector('span').textContent=F.year||'All years';$('phoneTopics').querySelector('span').textContent=label(F.topic)||'All topics';
  for(const n of $('rail').children){n.classList.toggle('picked',n.textContent===F.year);n.setAttribute('aria-pressed',n.textContent===F.year)}
@@ -1154,7 +1167,7 @@ function init(data){
  window.addEventListener('resize',()=>{steady();drawArt();queueTrace()});window.addEventListener('scroll',queueTrace,{passive:true});document.fonts?.ready.then(()=>steady());
  $('menuBtn').onclick=menu;$('yearsBtn').onclick=yearMenu;$('phoneTopics').onclick=topicsMenu;
  $('searchBtn').onclick=search;
- $('order').onclick=()=>filter('ascending',!F.ascending);
+ $('order').onclick=sortMenu;
  $('more').onclick=()=>{const start=displayLimit;displayLimit+=limit();appendBatch(start)};
  $('reset').onclick=()=>{clearFilter();refresh();showResults()};
  $('back').onclick=()=>goBack();
